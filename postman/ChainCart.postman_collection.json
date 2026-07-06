@@ -1,0 +1,218 @@
+{
+  "info": {
+    "name": "ChainCart API",
+    "_postman_id": "b8c6f9a1-2d4e-4a1b-9c3d-chaincart0001",
+    "description": "REST endpoints for the ChainCart NestJS API — catalog, orders, on-chain escrow reads, Stripe test-mode payments, and Shopify webhooks. Set the `baseUrl` collection variable (default http://localhost:4000/api).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api" },
+    { "key": "orderId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET /health",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Catalog",
+      "item": [
+        {
+          "name": "GET /products",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/products", "host": ["{{baseUrl}}"], "path": ["products"] }
+          }
+        },
+        {
+          "name": "GET /products/:id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/products/chain-tee",
+              "host": ["{{baseUrl}}"],
+              "path": ["products", "chain-tee"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "POST /orders (create)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "pm.collectionVariables.set('orderId', json.id);",
+                  "pm.test('order created', () => pm.expect(json.id).to.be.a('string'));"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [\n    { \"productId\": \"chain-tee\", \"quantity\": 2 },\n    { \"productId\": \"genesis-sticker\", \"quantity\": 1 }\n  ]\n}"
+            },
+            "url": { "raw": "{{baseUrl}}/orders", "host": ["{{baseUrl}}"], "path": ["orders"] }
+          }
+        },
+        {
+          "name": "GET /orders",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/orders", "host": ["{{baseUrl}}"], "path": ["orders"] }
+          }
+        },
+        {
+          "name": "GET /orders/:id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{orderId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", "{{orderId}}"]
+            }
+          }
+        },
+        {
+          "name": "POST /orders/:id/link-chain",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"chainOrderId\": 1,\n  \"txHash\": \"0xabc123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/orders/{{orderId}}/link-chain",
+              "host": ["{{baseUrl}}"],
+              "path": ["orders", "{{orderId}}", "link-chain"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Escrow (on-chain reads)",
+      "item": [
+        {
+          "name": "GET /escrow/status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/escrow/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["escrow", "status"]
+            }
+          }
+        },
+        {
+          "name": "GET /escrow/contract",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/escrow/contract",
+              "host": ["{{baseUrl}}"],
+              "path": ["escrow", "contract"]
+            }
+          }
+        },
+        {
+          "name": "GET /escrow/orders/:id",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/escrow/orders/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["escrow", "orders", "1"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Payments (Stripe test / mock)",
+      "item": [
+        {
+          "name": "GET /payments/status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/payments/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments", "status"]
+            }
+          }
+        },
+        {
+          "name": "POST /payments/checkout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"orderId\": \"{{orderId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/payments/checkout",
+              "host": ["{{baseUrl}}"],
+              "path": ["payments", "checkout"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Shopify",
+      "item": [
+        {
+          "name": "GET /shopify/status",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/shopify/status",
+              "host": ["{{baseUrl}}"],
+              "path": ["shopify", "status"]
+            }
+          }
+        },
+        {
+          "name": "POST /shopify/webhooks/orders-create",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Shopify-Hmac-Sha256", "value": "" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": 1234567890,\n  \"email\": \"buyer@example.com\",\n  \"currency\": \"USD\",\n  \"total_price\": \"29.00\",\n  \"financial_status\": \"paid\",\n  \"line_items\": [\n    { \"sku\": \"chain-tee\", \"title\": \"ChainCart Tee\", \"quantity\": 1, \"price\": \"29.00\" }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/shopify/webhooks/orders-create",
+              "host": ["{{baseUrl}}"],
+              "path": ["shopify", "webhooks", "orders-create"]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

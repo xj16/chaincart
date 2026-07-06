@@ -1,0 +1,21 @@
+{
+  "name": "@chaincart/contracts",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ChainCart escrow smart contracts (Hardhat + OpenZeppelin).",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "coverage": "hardhat coverage",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.ts --network localhost",
+    "demo": "hardhat run scripts/e2e-demo.ts",
+    "clean": "hardhat clean"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "@openzeppelin/contracts": "^5.1.0",
+    "hardhat": "^2.22.17"
+  }
+}

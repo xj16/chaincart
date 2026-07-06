@@ -1,0 +1,36 @@
+{
+  "name": "chaincart",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Crypto checkout on a free local blockchain — Solidity escrow, Next.js storefront, NestJS API.",
+  "license": "MIT",
+  "author": "xj16",
+  "workspaces": [
+    "packages/contracts",
+    "apps/api",
+    "apps/storefront"
+  ],
+  "scripts": {
+    "compile": "npm run compile --workspace @chaincart/contracts",
+    "test": "npm run test --workspace @chaincart/contracts",
+    "node": "npm run node --workspace @chaincart/contracts",
+    "deploy:local": "npm run deploy:local --workspace @chaincart/contracts",
+    "dev:api": "npm run start:dev --workspace @chaincart/api",
+    "dev:storefront": "npm run dev --workspace @chaincart/storefront",
+    "build:api": "npm run build --workspace @chaincart/api",
+    "build:storefront": "npm run build --workspace @chaincart/storefront"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "ethereum",
+    "solidity",
+    "hardhat",
+    "escrow",
+    "nextjs",
+    "nestjs",
+    "web3",
+    "checkout"
+  ]
+}

@@ -1,0 +1,55 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Builds / artifacts
+dist/
+build/
+out/
+.next/
+artifacts/
+cache/
+typechain-types/
+coverage/
+coverage.json
+
+# Python
+__pycache__/
+.venv/
+venv/
+
+# Rust / other
+target/
+bin/
+obj/
+
+# Vagrant
+.vagrant/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+logs/
+
+# Environment
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+
+# Hardhat / test tooling
+.hardhat/
+
+# Generated deployment manifests (recreated by `npm run deploy:local`)
+packages/contracts/deployments/
