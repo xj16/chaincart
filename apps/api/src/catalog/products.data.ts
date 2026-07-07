@@ -8,7 +8,26 @@ export interface Product {
   priceUsdCents: number;
   image: string;
   tags: string[];
+  /**
+   * The merchant that receives escrow funds when this product is bought. On the
+   * local devnet these map to distinct Hardhat accounts so multi-seller escrow
+   * (dispute/refund against a real counterparty) can be demoed. In a real store
+   * this would come from the merchant record.
+   */
+  sellerAddress: string;
 }
+
+/**
+ * Demo merchant wallets = distinct Hardhat devnet accounts (publicly known keys,
+ * devnet only). Two sellers prove the escrow's multi-party design instead of a
+ * single hardcoded seller.
+ */
+export const MERCHANTS = {
+  /** Hardhat account #2. */
+  chainThreads: '0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC',
+  /** Hardhat account #3. */
+  nodeGoods: '0x90F79bf6EB2c4f870365E785982E1f101E93b906',
+} as const;
 
 /**
  * A small, static demo catalog. In a real deployment this would live in a
@@ -25,6 +44,7 @@ export const PRODUCTS: Product[] = [
     priceUsdCents: 2900,
     image: '👕',
     tags: ['apparel', 'bestseller'],
+    sellerAddress: MERCHANTS.chainThreads,
   },
   {
     id: 'node-mug',
@@ -35,6 +55,7 @@ export const PRODUCTS: Product[] = [
     priceUsdCents: 1500,
     image: '☕',
     tags: ['home'],
+    sellerAddress: MERCHANTS.nodeGoods,
   },
   {
     id: 'ledger-notebook',
@@ -45,6 +66,7 @@ export const PRODUCTS: Product[] = [
     priceUsdCents: 2200,
     image: '📓',
     tags: ['stationery'],
+    sellerAddress: MERCHANTS.nodeGoods,
   },
   {
     id: 'hardhat-cap',
@@ -55,6 +77,7 @@ export const PRODUCTS: Product[] = [
     priceUsdCents: 3400,
     image: '🧢',
     tags: ['apparel'],
+    sellerAddress: MERCHANTS.chainThreads,
   },
   {
     id: 'gas-candle',
@@ -65,6 +88,7 @@ export const PRODUCTS: Product[] = [
     priceUsdCents: 1800,
     image: '🕯️',
     tags: ['home', 'new'],
+    sellerAddress: MERCHANTS.nodeGoods,
   },
   {
     id: 'genesis-sticker',
@@ -75,6 +99,7 @@ export const PRODUCTS: Product[] = [
     priceUsdCents: 800,
     image: '🩹',
     tags: ['accessories', 'bestseller'],
+    sellerAddress: MERCHANTS.chainThreads,
   },
 ];
 

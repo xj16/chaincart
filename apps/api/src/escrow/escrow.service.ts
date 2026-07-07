@@ -14,6 +14,25 @@ interface Deployment {
 
 const STATE_NAMES = ['AWAITING_PAYMENT', 'FUNDED', 'COMPLETE', 'REFUNDED', 'DISPUTED'];
 
+export interface OnChainOrder {
+  orderId: number;
+  buyer: string;
+  seller: string;
+  amountWei: string;
+  amountEth: string;
+  createdAt: number;
+  autoReleaseAt: number;
+  state: string;
+  /** Platform fee that would be taken on release, in wei/eth. */
+  feeWei: string;
+  feeEth: string;
+  /** Seller payout after fee, in wei/eth. */
+  payoutWei: string;
+  payoutEth: string;
+  /** True once the auto-release deadline has passed (seller may pull payment). */
+  autoReleaseReached: boolean;
+}
+
 /**
  * Reads the local Hardhat deployment manifest and exposes read-only views of
  * the on-chain escrow. Every method is defensive: if the devnet is not running
@@ -26,24 +45,29 @@ export class EscrowService {
   private readonly rpcUrl = process.env.RPC_URL ?? 'http://127.0.0.1:8545';
 
   private deployment: Deployment | null = null;
+  private cachedFeeBps: number | null = null;
 
   constructor() {
     this.deployment = this.loadDeployment();
   }
 
   private loadDeployment(): Deployment | null {
-    // Allow an explicit override, otherwise look in the contracts package.
+    // An explicit override is authoritative: if `ESCROW_DEPLOYMENT` is set we
+    // use only that path (and report disconnected if it is missing) rather than
+    // silently falling back to the auto-discovered manifest.
     const explicit = process.env.ESCROW_DEPLOYMENT;
-    const candidates = [
-      explicit,
-      join(__dirname, '..', '..', '..', '..', 'packages', 'contracts', 'deployments', 'localhost.json'),
-      join(process.cwd(), '..', '..', 'packages', 'contracts', 'deployments', 'localhost.json'),
-    ].filter(Boolean) as string[];
+    const candidates = explicit
+      ? [explicit]
+      : [
+          join(__dirname, '..', '..', '..', '..', 'packages', 'contracts', 'deployments', 'localhost.json'),
+          join(process.cwd(), '..', '..', 'packages', 'contracts', 'deployments', 'localhost.json'),
+        ];
 
     for (const path of candidates) {
       if (existsSync(path)) {
         try {
           const parsed = JSON.parse(readFileSync(path, 'utf8')) as Deployment;
+          this.cachedFeeBps = parsed.feeBps;
           this.logger.log(`Loaded escrow deployment from ${path} (${parsed.address})`);
           return parsed;
         } catch (err) {
@@ -76,8 +100,13 @@ export class EscrowService {
         provider.getBlockNumber(),
       ]);
       const contract = this.getContract()!;
-      const orderCount: bigint = await contract.orderCount();
-      const feeBps: bigint = await contract.feeBps();
+      const [orderCount, feeBps, accruedFees, balance] = await Promise.all([
+        contract.orderCount() as Promise<bigint>,
+        contract.feeBps() as Promise<bigint>,
+        contract.accruedFees() as Promise<bigint>,
+        provider.getBalance(this.deployment.address),
+      ]);
+      this.cachedFeeBps = Number(feeBps);
       return {
         connected: true,
         rpcUrl: this.rpcUrl,
@@ -87,6 +116,10 @@ export class EscrowService {
         arbiter: this.deployment.arbiter,
         feeBps: Number(feeBps),
         orderCount: Number(orderCount),
+        accruedFeesWei: accruedFees.toString(),
+        accruedFeesEth: ethers.formatEther(accruedFees),
+        escrowBalanceWei: balance.toString(),
+        escrowBalanceEth: ethers.formatEther(balance),
       };
     } catch (err) {
       this.logger.warn(`Escrow RPC unreachable at ${this.rpcUrl}: ${err}`);
@@ -115,25 +148,75 @@ export class EscrowService {
     };
   }
 
-  async getOrder(orderId: number) {
+  private shapeOrder(orderId: number, order: any, feeBps: number, now: number): OnChainOrder {
+    const amount: bigint = order.amount;
+    const fee = (amount * BigInt(feeBps)) / 10_000n;
+    const payout = amount - fee;
+    const autoReleaseAt = Number(order.autoReleaseAt);
+    return {
+      orderId,
+      buyer: order.buyer as string,
+      seller: order.seller as string,
+      amountWei: amount.toString(),
+      amountEth: ethers.formatEther(amount),
+      createdAt: Number(order.createdAt),
+      autoReleaseAt,
+      state: STATE_NAMES[Number(order.state)] ?? 'UNKNOWN',
+      feeWei: fee.toString(),
+      feeEth: ethers.formatEther(fee),
+      payoutWei: payout.toString(),
+      payoutEth: ethers.formatEther(payout),
+      autoReleaseReached: autoReleaseAt !== 0 && now >= autoReleaseAt,
+    };
+  }
+
+  async getOrder(orderId: number): Promise<OnChainOrder> {
     const contract = this.getContract();
     if (!contract) {
       throw new NotFoundException('Escrow is not deployed.');
     }
     try {
-      const order = await contract.getOrder(orderId);
-      return {
-        orderId,
-        buyer: order.buyer as string,
-        seller: order.seller as string,
-        amountWei: order.amount.toString(),
-        amountEth: ethers.formatEther(order.amount),
-        createdAt: Number(order.createdAt),
-        autoReleaseAt: Number(order.autoReleaseAt),
-        state: STATE_NAMES[Number(order.state)] ?? 'UNKNOWN',
-      };
+      const [order, feeBps] = await Promise.all([
+        contract.getOrder(orderId),
+        contract.feeBps() as Promise<bigint>,
+      ]);
+      return this.shapeOrder(orderId, order, Number(feeBps), Math.floor(Date.now() / 1000));
     } catch (err) {
       throw new NotFoundException(`On-chain order ${orderId} not found (${err}).`);
     }
+  }
+
+  /**
+   * List every on-chain order by walking ids 1..orderCount. The escrow only
+   * exposes point reads (getOrder), so this reconciles the full order book for
+   * the storefront's Orders page. Optionally filter by buyer address.
+   */
+  async listOrders(filter?: { buyer?: string }): Promise<OnChainOrder[]> {
+    const contract = this.getContract();
+    if (!contract) {
+      throw new NotFoundException('Escrow is not deployed.');
+    }
+    const [count, feeBpsRaw] = await Promise.all([
+      contract.orderCount() as Promise<bigint>,
+      contract.feeBps() as Promise<bigint>,
+    ]);
+    const feeBps = Number(feeBpsRaw);
+    const now = Math.floor(Date.now() / 1000);
+    const total = Number(count);
+    const buyer = filter?.buyer?.toLowerCase();
+
+    const reads: Promise<OnChainOrder | null>[] = [];
+    for (let id = 1; id <= total; id++) {
+      reads.push(
+        contract
+          .getOrder(id)
+          .then((order: any) => this.shapeOrder(id, order, feeBps, now))
+          .catch(() => null),
+      );
+    }
+    const orders = (await Promise.all(reads)).filter((o): o is OnChainOrder => o !== null);
+    const filtered = buyer ? orders.filter((o) => o.buyer.toLowerCase() === buyer) : orders;
+    // Newest first.
+    return filtered.sort((a, b) => b.orderId - a.orderId);
   }
 }

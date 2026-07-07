@@ -13,12 +13,20 @@
   "scripts": {
     "compile": "npm run compile --workspace @chaincart/contracts",
     "test": "npm run test --workspace @chaincart/contracts",
+    "test:contracts": "npm run test --workspace @chaincart/contracts",
+    "test:api": "npm run test --workspace @chaincart/api",
+    "test:api:e2e": "npm run test:e2e --workspace @chaincart/api",
+    "coverage:contracts": "npm run coverage --workspace @chaincart/contracts",
+    "coverage:api": "npm run test:cov --workspace @chaincart/api",
     "node": "npm run node --workspace @chaincart/contracts",
     "deploy:local": "npm run deploy:local --workspace @chaincart/contracts",
+    "seed": "npm run seed --workspace @chaincart/contracts",
     "dev:api": "npm run start:dev --workspace @chaincart/api",
     "dev:storefront": "npm run dev --workspace @chaincart/storefront",
     "build:api": "npm run build --workspace @chaincart/api",
-    "build:storefront": "npm run build --workspace @chaincart/storefront"
+    "build:storefront": "npm run build --workspace @chaincart/storefront",
+    "chain:up": "wait-on tcp:127.0.0.1:8545 && npm run deploy:local && npm run seed",
+    "dev:all": "concurrently -k -n node,chain,api,web -c blue,magenta,green,cyan \"npm:node\" \"npm:chain:up\" \"wait-on tcp:127.0.0.1:8545 && npm run dev:api\" \"wait-on http-get://127.0.0.1:4000/api/health && npm run dev:storefront\""
   },
   "engines": {
     "node": ">=20"
@@ -32,5 +40,9 @@
     "nestjs",
     "web3",
     "checkout"
-  ]
+  ],
+  "devDependencies": {
+    "concurrently": "^10.0.3",
+    "wait-on": "^9.0.10"
+  }
 }

@@ -1,5 +1,7 @@
 import type {
   EscrowContractInfo,
+  EscrowStatus,
+  OnChainOrder,
   Order,
   Product,
 } from './types';
@@ -41,6 +43,11 @@ export const api = {
     return request<Order>(`/orders/${id}`);
   },
 
+  listOrders(buyer?: string): Promise<Order[]> {
+    const q = buyer ? `?buyer=${encodeURIComponent(buyer)}` : '';
+    return request<Order[]>(`/orders${q}`);
+  },
+
   linkChainOrder(id: string, chainOrderId: number, txHash: string): Promise<Order> {
     return request<Order>(`/orders/${id}/link-chain`, {
       method: 'POST',
@@ -52,8 +59,17 @@ export const api = {
     return request<EscrowContractInfo>('/escrow/contract');
   },
 
-  escrowStatus(): Promise<{ connected: boolean; [k: string]: unknown }> {
-    return request('/escrow/status');
+  escrowStatus(): Promise<EscrowStatus> {
+    return request<EscrowStatus>('/escrow/status');
+  },
+
+  escrowOrder(id: number): Promise<OnChainOrder> {
+    return request<OnChainOrder>(`/escrow/orders/${id}`);
+  },
+
+  escrowOrders(buyer?: string): Promise<OnChainOrder[]> {
+    const q = buyer ? `?buyer=${encodeURIComponent(buyer)}` : '';
+    return request<OnChainOrder[]>(`/escrow/orders${q}`);
   },
 
   fiatCheckout(orderId: string): Promise<{ mode: string; url: string; message: string }> {

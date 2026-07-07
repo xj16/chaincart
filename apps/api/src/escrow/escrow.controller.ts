@@ -1,4 +1,4 @@
-import { Controller, Get, Param, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Param, ParseIntPipe, Query } from '@nestjs/common';
 import { EscrowService } from './escrow.service';
 
 @Controller('escrow')
@@ -17,7 +17,16 @@ export class EscrowController {
     return this.escrow.contractInfo();
   }
 
-  /** Read a single on-chain order by id. */
+  /**
+   * List every on-chain order (newest first). Optionally filter by buyer
+   * address with `?buyer=0x...`. Powers the storefront Orders page.
+   */
+  @Get('orders')
+  list(@Query('buyer') buyer?: string) {
+    return this.escrow.listOrders({ buyer });
+  }
+
+  /** Read a single on-chain order by id, with fee/payout preview. */
   @Get('orders/:id')
   order(@Param('id', ParseIntPipe) id: number) {
     return this.escrow.getOrder(id);

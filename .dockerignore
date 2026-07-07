@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.next
+**/out
+**/artifacts
+**/cache
+**/typechain-types
+**/coverage
+**/coverage.json
+**/.data
+.git
+*.log

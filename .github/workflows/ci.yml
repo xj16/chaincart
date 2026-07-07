@@ -20,10 +20,42 @@ jobs:
         run: npm ci
       - name: Compile contracts
         run: npm run compile
-      - name: Run contract tests
+      - name: Run contract tests (incl. adversarial + property suites)
         run: npm test
+      - name: Gas report
+        run: npm run test:gas --workspace @chaincart/contracts
+      - name: Coverage
+        run: npm run coverage --workspace @chaincart/contracts
       - name: End-to-end escrow demo
         run: npm run demo --workspace @chaincart/contracts
+      - name: Upload contract coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: contracts-coverage
+          path: packages/contracts/coverage/
+          if-no-files-found: ignore
+
+  slither:
+    name: Contracts (Slither static analysis)
+    runs-on: ubuntu-latest
+    continue-on-error: true # advisory: surfaces findings without gating the build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install workspaces
+        run: npm ci
+      - name: Compile contracts
+        run: npm run compile
+      - name: Slither
+        uses: crytic/slither-action@v0.4.0
+        with:
+          target: packages/contracts
+          slither-config: packages/contracts/slither.config.json
+          fail-on: none
 
   api:
     name: API (NestJS)
@@ -38,8 +70,19 @@ jobs:
         run: npm ci
       - name: Build API
         run: npm run build:api
-      - name: Test API
+      - name: Unit tests
         run: npm test --workspace @chaincart/api
+      - name: E2E tests (supertest)
+        run: npm run test:e2e --workspace @chaincart/api
+      - name: Coverage (unit + e2e)
+        run: npm run test:cov --workspace @chaincart/api
+      - name: Upload API coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-coverage
+          path: apps/api/coverage/
+          if-no-files-found: ignore
 
   storefront:
     name: Storefront (Next.js)
@@ -52,5 +95,7 @@ jobs:
           cache: npm
       - name: Install workspaces
         run: npm ci
+      - name: Type-check
+        run: npm run typecheck --workspace @chaincart/storefront
       - name: Build storefront
         run: npm run build:storefront

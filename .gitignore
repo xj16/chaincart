@@ -13,6 +13,7 @@ cache/
 typechain-types/
 coverage/
 coverage.json
+*.tsbuildinfo
 
 # Python
 __pycache__/
@@ -51,5 +52,10 @@ Thumbs.db
 # Hardhat / test tooling
 .hardhat/
 
-# Generated deployment manifests (recreated by `npm run deploy:local`)
+# Order-book persistence (recreated at runtime)
+.data/
+
+# Generated deployment manifests (recreated by `npm run deploy:local`).
+# The localhost manifest is committed so the API/storefront work out of the box.
 packages/contracts/deployments/
+!packages/contracts/deployments/localhost.json

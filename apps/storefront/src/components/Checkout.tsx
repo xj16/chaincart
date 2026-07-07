@@ -1,9 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useCart } from '@/lib/cart';
 import { api } from '@/lib/api';
-import { connectWallet, fundEscrow, hasWallet } from '@/lib/wallet';
+import { connectWallet, DEMO_SELLER, fundEscrow, hasWallet } from '@/lib/wallet';
 import type { EscrowContractInfo } from '@/lib/types';
 
 type Phase =
@@ -24,6 +25,8 @@ export function Checkout() {
   const [account, setAccount] = useState<string | null>(null);
   const [txHash, setTxHash] = useState<string | null>(null);
   const [chainOrderId, setChainOrderId] = useState<number | null>(null);
+  const [orderRef, setOrderRef] = useState<string | null>(null);
+  const [seller, setSeller] = useState<string | null>(null);
   const [escrow, setEscrow] = useState<
     { connected: boolean; contract?: EscrowContractInfo } | null
   >(null);
@@ -68,11 +71,18 @@ export function Checkout() {
 
       setPhase('creating-order');
       const order = await api.createOrder(items, acct);
+      setOrderRef(order.id);
+
+      // Fund the escrow against the order's resolved merchant (per-product
+      // seller), falling back to the demo seller only if none is set.
+      const sellerAddr = order.seller ?? DEMO_SELLER;
+      setSeller(sellerAddr);
 
       setPhase('funding');
       const { chainOrderId: cid, txHash: hash } = await fundEscrow(
         escrow.contract,
         totalEth,
+        sellerAddr,
       );
       setTxHash(hash);
       setChainOrderId(cid);
@@ -123,8 +133,9 @@ export function Checkout() {
       <div className="panel">
         <div className="notice ok">Payment escrowed on-chain. 🎉</div>
         <p>
-          Your ETH is locked in the ChainCart escrow contract and will release to
-          the seller once you confirm delivery (or automatically after 7 days).
+          Your ETH is locked in the ChainCart escrow contract. Confirm delivery to
+          release it to the seller (minus the platform fee), raise a dispute to the
+          arbiter, or let it auto-release after 7 days — all from the order page.
         </p>
         <div className="line">
           <span>On-chain order id</span>
@@ -138,6 +149,15 @@ export function Checkout() {
           <span>Buyer</span>
           <span className="mono">{account}</span>
         </div>
+        <div className="line">
+          <span>Seller</span>
+          <span className="mono">{seller}</span>
+        </div>
+        {orderRef && (
+          <Link href={`/orders/${orderRef}`} className="btn accent2 block" style={{ marginTop: 16 }}>
+            Manage this escrow order →
+          </Link>
+        )}
       </div>
     );
   }
@@ -189,7 +209,10 @@ export function Checkout() {
         <div className="step">
           <span className="num">3</span>
           <h4>Release on delivery</h4>
-          <p>Confirm receipt to release, or dispute to the arbiter.</p>
+          <p>
+            Manage the escrow from the order page: confirm receipt to release, or
+            dispute to the arbiter.
+          </p>
         </div>
       </div>
 

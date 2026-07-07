@@ -7,15 +7,18 @@
   "scripts": {
     "compile": "hardhat compile",
     "test": "hardhat test",
+    "test:gas": "cross-env REPORT_GAS=true hardhat test",
     "coverage": "hardhat coverage",
     "node": "hardhat node",
     "deploy:local": "hardhat run scripts/deploy.ts --network localhost",
     "demo": "hardhat run scripts/e2e-demo.ts",
+    "seed": "hardhat run scripts/seed.ts --network localhost",
     "clean": "hardhat clean"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
     "@openzeppelin/contracts": "^5.1.0",
+    "cross-env": "^7.0.3",
     "hardhat": "^2.22.17"
   }
 }

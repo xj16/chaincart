@@ -1,0 +1,63 @@
+# ChainCart — one-command full stack.
+#
+#   docker compose up --build            # devnet + API + storefront, seeded
+#
+# The `chain` service boots a Hardhat devnet, deploys the escrow, seeds a spread
+# of demo orders, and publishes the deployment manifest to a shared volume the
+# API reads. The API waits for the chain to be healthy; the web app waits for
+# the API. Open http://localhost:3000.
+services:
+  chain:
+    build:
+      context: .
+      dockerfile: packages/contracts/Dockerfile
+    image: chaincart-chain
+    environment:
+      SEED_ON_BOOT: "true"
+    ports:
+      - "8545:8545"
+    volumes:
+      - deployments:/deployments
+    healthcheck:
+      # Healthy only once the manifest has been published (deploy + seed done).
+      test: ["CMD", "sh", "-c", "test -f /deployments/localhost.json"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: chaincart-api
+    environment:
+      PORT: "4000"
+      RPC_URL: http://chain:8545
+      ESCROW_DEPLOYMENT: /deployments/localhost.json
+      CORS_ORIGINS: http://localhost:3000
+      ORDERS_DB: /data/orders.json
+    ports:
+      - "4000:4000"
+    volumes:
+      - deployments:/deployments:ro
+      - orders:/data
+    depends_on:
+      chain:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/storefront/Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:4000/api
+    image: chaincart-web
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  deployments:
+  orders:

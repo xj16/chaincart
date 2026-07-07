@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { dirname, join } from 'path';
 import { findProduct, Product } from '../catalog/products.data';
 import { CreateOrderDto, LinkChainOrderDto } from './dto';
 
@@ -15,6 +17,8 @@ export interface OrderLine {
   quantity: number;
   priceEth: string;
   priceUsdCents: number;
+  /** Seller (merchant) that receives escrow funds for this line, if known. */
+  sellerAddress?: string;
 }
 
 export interface Order {
@@ -22,6 +26,7 @@ export interface Order {
   createdAt: string;
   status: OrderStatus;
   buyer?: string;
+  seller?: string;
   lines: OrderLine[];
   totalEth: string;
   totalUsdCents: number;
@@ -31,13 +36,49 @@ export interface Order {
 }
 
 /**
- * In-memory order book. Deliberately not backed by a database — the demo runs
- * entirely offline. Orders are the "off-chain" record; the source of truth for
- * money is the on-chain escrow, which each order links to via {chainOrderId}.
+ * Order book with lightweight JSON-file persistence.
+ *
+ * The demo runs entirely offline with no database, but an in-memory Map lost
+ * every order on restart. This service now snapshots the book to a JSON file
+ * (path via `ORDERS_DB`, default `.data/orders.json`) so orders — and their
+ * link to the on-chain escrow — survive a process restart. Persistence is
+ * best-effort: if the file cannot be written the API keeps working from memory.
+ *
+ * The on-chain escrow remains the source of truth for money; each order links
+ * to its `chainOrderId`.
  */
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
   private readonly orders = new Map<string, Order>();
+  private readonly dbPath =
+    process.env.ORDERS_DB ?? join(process.cwd(), '.data', 'orders.json');
+  private readonly persist = process.env.ORDERS_PERSIST !== 'false';
+
+  constructor() {
+    this.load();
+  }
+
+  private load(): void {
+    if (!this.persist || !existsSync(this.dbPath)) return;
+    try {
+      const raw = JSON.parse(readFileSync(this.dbPath, 'utf8')) as Order[];
+      for (const order of raw) this.orders.set(order.id, order);
+      this.logger.log(`Loaded ${this.orders.size} order(s) from ${this.dbPath}`);
+    } catch (err) {
+      this.logger.warn(`Could not read order store at ${this.dbPath}: ${err}`);
+    }
+  }
+
+  private save(): void {
+    if (!this.persist) return;
+    try {
+      mkdirSync(dirname(this.dbPath), { recursive: true });
+      writeFileSync(this.dbPath, JSON.stringify([...this.orders.values()], null, 2));
+    } catch (err) {
+      this.logger.warn(`Could not persist order store to ${this.dbPath}: ${err}`);
+    }
+  }
 
   create(dto: CreateOrderDto): Order {
     if (!dto.items?.length) {
@@ -63,18 +104,21 @@ export class OrdersService {
       createdAt: new Date().toISOString(),
       status: 'pending',
       buyer: dto.buyer,
+      seller: this.resolveSeller(lines),
       lines,
       totalEth,
       totalUsdCents,
     };
     this.orders.set(order.id, order);
+    this.save();
     return order;
   }
 
-  findAll(): Order[] {
-    return [...this.orders.values()].sort((a, b) =>
-      b.createdAt.localeCompare(a.createdAt),
-    );
+  findAll(filter?: { buyer?: string }): Order[] {
+    const buyer = filter?.buyer?.toLowerCase();
+    return [...this.orders.values()]
+      .filter((o) => !buyer || o.buyer?.toLowerCase() === buyer)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
   findOne(id: string): Order {
@@ -89,6 +133,7 @@ export class OrdersService {
     order.chainOrderId = dto.chainOrderId;
     order.txHash = dto.txHash;
     order.status = 'onchain';
+    this.save();
     return order;
   }
 
@@ -96,12 +141,14 @@ export class OrdersService {
     const order = this.findOne(id);
     order.stripeSessionId = stripeSessionId;
     order.status = 'paid_fiat';
+    this.save();
     return order;
   }
 
   cancel(id: string): Order {
     const order = this.findOne(id);
     order.status = 'cancelled';
+    this.save();
     return order;
   }
 
@@ -112,7 +159,17 @@ export class OrdersService {
       quantity,
       priceEth: product.priceEth,
       priceUsdCents: product.priceUsdCents,
+      sellerAddress: product.sellerAddress,
     };
+  }
+
+  /**
+   * Pick the seller for the order. The escrow funds a single seller per order,
+   * so we take the first line's merchant. (A future multi-seller flow would
+   * group lines by seller and fund one escrow order per merchant.)
+   */
+  private resolveSeller(lines: OrderLine[]): string | undefined {
+    return lines.find((l) => l.sellerAddress)?.sellerAddress;
   }
 
   /**

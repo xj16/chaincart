@@ -14,6 +14,7 @@ export function Header() {
         </Link>
         <nav className="nav">
           <Link href="/">Shop</Link>
+          <Link href="/orders">Orders</Link>
           <Link href="/cart" className="cart-pill">
             Cart
             <span className="count">{count}</span>
